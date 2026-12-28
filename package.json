@@ -1,0 +1,12 @@
+{
+  "name": "zct-three-questions",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ZCT Three Questions: pick a coin, see the three price action questions answered on the live 1-minute chart.",
+  "scripts": {
+    "start": "node dev-server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" }
+}

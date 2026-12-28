@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZCT Three Questions</title>
+<meta name="description" content="Pick any coin. See who's in control, choose the wall where it gets tested, and get an alert with the evidence when price gets there.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="head">
+      <div>
+        <span class="brand">ZCT</span>
+        <h1>Three Questions</h1>
+      </div>
+      <span class="fresh"><span class="dot" id="dot"></span><span id="age">Connecting to Binance</span></span>
+    </div>
+    <p class="sub">Who's in control, where it gets tested, and the evidence when it does. Live, on any coin.</p>
+  </div>
+</header>
+
+<main>
+  <section class="finder" aria-label="Pick a coin">
+    <label for="q" class="flabel">Pick a coin</label>
+    <div class="search">
+      <input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Type a coin, like BTC, SOL or PEPE">
+      <kbd class="slash" aria-hidden="true">/</kbd>
+      <ul id="list" role="listbox" hidden></ul>
+    </div>
+    <div class="chips">
+      <span class="clabel">Most traded</span>
+      <div id="chips" class="chiprow"></div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel chartp" aria-label="Chart">
+      <div class="ctop">
+        <div class="cname">
+          <h2 id="coin">BTC</h2>
+          <span class="pair" id="pair">/ USDT · 1-minute</span>
+        </div>
+        <div class="cprice"><b id="price"></b> <span class="chg" id="chg"></span></div>
+      </div>
+      <div class="ctools">
+        <div class="tfs" role="group" aria-label="Timeframe">
+          <button type="button" data-tf="1m">1m</button>
+          <button type="button" data-tf="15m">15m</button>
+          <button type="button" data-tf="1h">1H</button>
+          <button type="button" data-tf="4h">4H</button>
+        </div>
+        <span class="tfnote" id="tfnote"></span>
+        <button type="button" id="draw2" class="fsb">Draw wall</button>
+        <a id="tv" class="tvlink" href="https://www.tradingview.com/" target="_blank" rel="noopener">Open in TradingView</a>
+        <button type="button" id="fs" class="fsb" aria-pressed="false" title="Expand the chart (F)">Expand ⤢</button>
+      </div>
+      <div class="cleg" id="legend" aria-hidden="true"></div>
+      <div class="strip" id="strip" aria-live="polite"></div>
+      <div class="chartbox">
+        <button type="button" id="fs2" class="fscorner" title="Expand the chart (F)" aria-label="Expand the chart">⤢</button>
+        <div id="chart" class="chart"></div>
+        <p id="drawbar" class="drawbar" hidden>Move up or down to a price, then click to put your wall there. <button type="button" id="cancel">Cancel</button></p>
+        <p id="cmsg" class="cmsg">Loading the chart</p>
+      </div>
+    </section>
+
+    <section class="panel qs" aria-label="The three questions">
+      <article class="q" id="q1">
+        <header><span class="n">1</span><h3>Who's in control?</h3></header>
+        <p class="ans wait" id="a1">Reading the chart</p>
+        <p class="reason" id="r1"></p>
+        <div id="mini" class="mini" aria-label="1-hour chart with its highs and lows"></div>
+        <button type="button" class="whyb" aria-expanded="false" aria-controls="w1">Why?</button>
+        <p class="why" id="w1" hidden></p>
+      </article>
+
+      <article class="q" id="q2">
+        <header><span class="n">2</span><h3>Where will it be tested?</h3></header>
+        <p class="ans wait" id="a2">Pick a wall</p>
+        <p class="reason" id="r2">A wall is the price where you expect the next battle. Pick a suggested one, or draw your own.</p>
+        <div class="walls" id="walls"></div>
+        <div class="wallact">
+          <button type="button" id="draw">Draw my own wall</button>
+          <button type="button" id="clearw" hidden>Clear</button>
+        </div>
+      </article>
+
+      <article class="q" id="q3">
+        <header><span class="n">3</span><h3>What's the evidence?</h3></header>
+        <p class="ans wait" id="a3">Set a wall first</p>
+        <p class="reason" id="r3"></p>
+        <button type="button" class="whyb" aria-expanded="false" aria-controls="w3">Why?</button>
+        <p class="why" id="w3" hidden></p>
+        <button type="button" class="alertb" id="alertb" aria-pressed="false">Alert me when price gets there</button>
+      </article>
+    </section>
+  </div>
+
+  <footer>
+    <p>It answers the questions. It never tells you to buy or sell.</p>
+    <p class="small">Live prices from <span id="src">Binance</span>, in your own time zone. Alerts work while this page is open. Chart by TradingView Lightweight Charts.</p>
+  </footer>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/lightweight-charts.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
