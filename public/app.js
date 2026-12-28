@@ -2,10 +2,11 @@
 //
 // Finds the coin, draws the 1-minute chart and a small 1-hour chart, lets you
 // choose your wall, and watches it: when price gets there, it alerts you and
-// shows the evidence for that touch. Rules: rules.js. Answers: engine.js.
-import { RULES } from './rules.js'
-import { analyse, describeEvidence, formatPrice } from './engine.js'
-import { coins as loadCoins, candles as loadCandles, sourceName } from './data.js'
+// shows the evidence for that touch.
+//
+// The page only draws. The three answers are worked out on the server
+// (/api/read): the rules and the calculations are never sent to the browser.
+import { coins as loadCoins } from './data.js'
 
 const LW = window.LightweightCharts
 const $ = (id) => document.getElementById(id)
@@ -18,12 +19,13 @@ const AMBER = '#c98a12'
 const WALLS = 'tq-walls'
 const ALERTS = 'tq-alerts'
 const TFKEY = 'tq-tf'
-// Only the timeframes the video uses. Who's in control is always read on a bigger chart.
+// Only the timeframes the video uses. They change the chart on screen only: who's in control and
+// the evidence are always read on 1-minute candles, and the key levels on the 1-hour and 4-hour.
 const TF = {
-  '1m': { name: '1-minute', control: '1h', controlName: '1-hour', tv: '1' },
-  '15m': { name: '15-minute', control: '1h', controlName: '1-hour', tv: '15' },
-  '1h': { name: '1-hour', control: '4h', controlName: '4-hour', tv: '60' },
-  '4h': { name: '4-hour', control: '1d', controlName: 'daily', tv: '240' },
+  '1m': { name: '1-minute', tv: '1' },
+  '15m': { name: '15-minute', tv: '15' },
+  '1h': { name: '1-hour', tv: '60' },
+  '4h': { name: '4-hour', tv: '240' },
 }
 
 let list = []
@@ -35,6 +37,7 @@ let loading = 0
 let timer = null
 let lastBarTime = null
 let lastState = null // for alerts: the last status and outcome seen for this coin's wall
+let refreshSeconds = 10 // until the server says otherwise
 
 // ---------------------------------------------------------------------------
 // Small things
@@ -42,6 +45,15 @@ let lastState = null // for alerts: the last status and outcome seen for this co
 const local = (ms) => Math.floor(ms / 1000) - new Date(ms).getTimezoneOffset() * 60
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 const base = (s) => (s || '').replace(/USDT$/, '')
+/** 79466.1 -> "79,466.1" at the coin's own precision. */
+function formatPrice(p, decimals) {
+  if (!Number.isFinite(p)) return ''
+  return p.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+}
+// The server writes a clock time in a sentence as {{milliseconds}}: print it in the viewer's own time.
+const words = (s) => (s || '').replace(/\{\{(\d+)\}\}/g, (_, ms) => clock(+ms))
+const bar = (k) => ({ time: local(k[0]), open: k[1], high: k[2], low: k[3], close: k[4] })
+const TONE = { approach: AMBER, wall: INK, thrown: DOWN, broke: TEAL }
 function store(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback }
 }
@@ -103,9 +115,12 @@ const price = chart.addSeries(LW.CandlestickSeries, {
   },
 })
 const wallLine = chart.addSeries(LW.LineSeries, { color: INK, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: 'Your wall', autoscaleInfoProvider: () => null })
+// The two lines question 1 is read from, drawn on the 1-minute chart.
+const lineOptions = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null }
+const fastLine = chart.addSeries(LW.LineSeries, { ...lineOptions, color: GREY, lineWidth: 1 })
+const slowLine = chart.addSeries(LW.LineSeries, { ...lineOptions, color: GREY, lineWidth: 2 })
 const markers = LW.createSeriesMarkers(price, [])
 let suggestionLines = []
-let guardLine = null
 
 chart.subscribeCrosshairMove((param) => {
   const legend = $('legend')
@@ -167,7 +182,8 @@ document.addEventListener('keydown', (e) => {
 })
 
 // ---------------------------------------------------------------------------
-// The small 1-hour chart for question 1
+// The small picture for question 1: the last hours of 1-minute candles with
+// the slow line (thick) and the fast line (thin)
 // ---------------------------------------------------------------------------
 const mini = LW.createChart($('mini'), {
   ...chartOptions,
@@ -179,42 +195,34 @@ const mini = LW.createChart($('mini'), {
   handleScale: false,
 })
 const miniPrice = mini.addSeries(LW.CandlestickSeries, { upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceLineVisible: false, lastValueVisible: false })
-const miniHighs = mini.addSeries(LW.LineSeries, { color: TEAL, lineWidth: 2, lineStyle: LW.LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
-const miniLows = mini.addSeries(LW.LineSeries, { color: TEAL, lineWidth: 2, lineStyle: LW.LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
-const miniMarks = LW.createSeriesMarkers(miniPrice, [])
+const miniFast = mini.addSeries(LW.LineSeries, { color: GREY, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+const miniSlow = mini.addSeries(LW.LineSeries, { color: GREY, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+
+const sideColour = (side) => (side === 'bulls' ? TEAL : side === 'bears' ? DOWN : GREY)
 
 function drawMini(r) {
   const c = r.control
-  const view = r.hours.slice(-120)
+  const view = r.picture
   if (!view.length) return
-  miniPrice.setData(view.map((k) => ({ time: local(k.t), open: k.o, high: k.h, low: k.l, close: k.c })))
-  const first = view[0].t
-  const colour = c.side === 'bulls' ? TEAL : c.side === 'bears' ? DOWN : GREY
-  const pts = (arr) => arr.filter((s) => s && s.t >= first).map((s) => ({ time: local(s.t), value: s.p }))
-  miniHighs.applyOptions({ color: colour })
-  miniLows.applyOptions({ color: colour })
-  miniHighs.setData(pts([c.h1, c.h2]))
-  miniLows.setData(pts([c.l1, c.l2]))
-  const used = new Set([c.h1, c.h2, c.l1, c.l2])
-  miniMarks.setMarkers(
-    c.swings.filter((s) => s.t >= first).slice(-8).map((s) => ({
-      time: local(s.t), position: s.type === 'high' ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0.3,
-      color: used.has(s) ? colour : GREY, text: used.has(s) ? s.tag : '',
-    }))
-  )
+  miniPrice.setData(view.map(bar))
+  const lines = c.lines.filter((p) => p[0] >= view[0][0])
+  miniSlow.applyOptions({ color: sideColour(c.side) })
+  miniSlow.setData(lines.map((p) => ({ time: local(p[0]), value: p[1] })))
+  miniFast.setData(lines.map((p) => ({ time: local(p[0]), value: p[2] })))
   mini.timeScale().fitContent()
+  $('mini').setAttribute('aria-label', `1-minute chart with the ${c.slowName} and the ${c.fastName}`)
 }
 
 // ---------------------------------------------------------------------------
 // Drawing the wall and the latest touch on the main chart
 // ---------------------------------------------------------------------------
 function draw(r, fresh) {
-  const bars = r.candles.map((k) => ({ time: local(k.t), open: k.o, high: k.h, low: k.l, close: k.c }))
+  const bars = r.candles.map(bar)
   const pf = { type: 'price', precision: r.decimals, minMove: 1 / 10 ** r.decimals }
   for (const s of [price, zone, wallLine]) s.applyOptions({ priceFormat: pf })
   if (fresh || lastBarTime === null) {
     price.setData(bars)
-    chart.timeScale().setVisibleLogicalRange({ from: bars.length - RULES.chart.candlesInView, to: bars.length + 6 })
+    chart.timeScale().setVisibleLogicalRange({ from: bars.length - r.page.candlesInView, to: bars.length + 6 })
   } else {
     for (const b of bars) if (b.time >= lastBarTime) price.update(b)
   }
@@ -226,11 +234,11 @@ function draw(r, fresh) {
   suggestionLines = r.suggestions.filter((w) => w.p !== r.wall).map((w) =>
     price.createPriceLine({ price: w.p, color: GREY, lineWidth: 1, lineStyle: LW.LineStyle.Dashed, axisLabelVisible: true, axisLabelColor: '#a3adad', title: w.kind === 'resistance' ? 'Suggested resistance' : 'Suggested support' })
   )
-  // The line that ends control, from question 1.
-  if (guardLine) price.removePriceLine(guardLine)
-  guardLine = null
-  const g = r.control.guard
-  if (g) guardLine = price.createPriceLine({ price: g.p, color: r.control.side === 'bulls' ? TEAL : DOWN, lineWidth: 1, lineStyle: LW.LineStyle.Dotted, axisLabelVisible: true, title: `${r.control.side === 'bulls' ? 'Last higher low' : 'Last lower high'} (${TF[tf].controlName})` })
+  // The lines question 1 is read from. They are 1-minute lines, so only the 1-minute chart carries them.
+  slowLine.applyOptions({ color: sideColour(r.control.side), priceFormat: pf, title: r.control.slowName })
+  fastLine.applyOptions({ priceFormat: pf })
+  slowLine.setData(r.onMinutes ? r.control.lines.map((p) => ({ time: local(p[0]), value: p[1] })) : [])
+  fastLine.setData(r.onMinutes ? r.control.lines.map((p) => ({ time: local(p[0]), value: p[2] })) : [])
 
   const rd = r.read
   keepInView = rd ? [rd.zone.top, rd.zone.bottom] : r.suggestions.slice(0, 1).map((w) => w.p)
@@ -245,27 +253,11 @@ function draw(r, fresh) {
   zone.setData([])
   wallLine.setData([{ time: bars[0].time, value: r.wall }, { time: end, value: r.wall }])
 
-  const m = []
-  const shade = []
-  if (rd.status !== 'waiting') {
-    const C = r.closed
-    const at = (i) => local(C[i].t)
-    const up = rd.dir === 1
-    const a = rd.approach
-    for (let i = a.from; i <= a.to; i++) shade.push({ time: at(i), value: 1 })
-    if (a.spike >= 0) m.push({ time: at(a.spike), position: up ? 'belowBar' : 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown', color: AMBER, text: `Sprint ${a.times.toFixed(1)}x` })
-    else if (a.to >= a.from) m.push({ time: at(a.from), position: up ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0.4, color: AMBER, text: 'Grind' })
-    m.push({ time: at(rd.start), position: up ? 'aboveBar' : 'belowBar', shape: 'square', size: 0.5, color: INK, text: 'Reached the wall' })
-    const thrown = rd.thrown.slice(-3)
-    thrown.forEach((i, n) => m.push({ time: at(i), position: up ? 'aboveBar' : 'belowBar', shape: up ? 'arrowDown' : 'arrowUp', color: DOWN, text: n === thrown.length - 1 ? 'Thrown back' : '' }))
-    if (rd.broke >= 0) {
-      const n = RULES.evidence.closesThrough
-      for (let j = 0; j < n && C[rd.broke + j]; j++) m.push({ time: at(rd.broke + j), position: up ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0.5, color: TEAL, text: j === n - 1 ? 'Broke through' : '' })
-    }
-  }
-  band.setData(shade)
-  m.sort((x, y) => x.time - y.time)
-  markers.setMarkers(m)
+  // The marks for the latest touch come from the server (1-minute chart only). Marks older than the chart are left off.
+  const first = bars[0].time
+  const seen = (x) => x.time >= first
+  band.setData(rd.shade.map((t) => ({ time: local(t), value: 1 })).filter(seen))
+  markers.setMarkers(rd.marks.map(({ t, tone, ...m }) => ({ ...m, time: local(t), color: TONE[tone] || INK })).filter(seen))
 }
 
 // ---------------------------------------------------------------------------
@@ -297,7 +289,7 @@ function fill(r) {
       const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sug' })
       b.append(
         Object.assign(document.createElement('b'), { textContent: r.fmt(w.p) }),
-        Object.assign(document.createElement('span'), { textContent: `${w.kind === 'resistance' ? `Resistance, a ${TF[tf].controlName} high` : `Support, a ${TF[tf].controlName} low`} · ${away(w.p)}` })
+        Object.assign(document.createElement('span'), { textContent: `${w.kind === 'resistance' ? 'Resistance' : 'Support'}, the ${w.name} · ${away(w.p)}` })
       )
       b.setAttribute('aria-pressed', String(w.p === r.wall))
       b.addEventListener('click', () => setWall(w.p))
@@ -313,7 +305,7 @@ function fill(r) {
     const rd = r.read
     const flipped = rd && (rd.outcome === 'broke' || rd.outcome === 'holding') ? ` The ${rd.dir === 1 ? 'bulls' : 'bears'} just broke through, so it has flipped sides.` : ''
     const head = r.autoWall ? `The wall: ${r.fmt(r.wall)}` : `Your wall: ${r.fmt(r.wall)}`
-    const why = r.autoWall ? ` It's the next ${TF[tf].controlName} ${r.wall > r.price ? 'high' : 'low'} in the direction of control. Pick another or draw your own.` : ''
+    const why = r.autoWall ? ` It's the next key ${r.wall > r.price ? 'high' : 'low'} in the direction of control. Pick another or draw your own.` : ''
     answer(2, head, 'q2a', `${kind}, ${away(r.wall)}.${flipped}${why}`)
   } else {
     answer(2, 'Pick a wall', 'wait', 'A wall is the price where you expect the next battle. Pick a suggested one, or draw your own.')
@@ -326,8 +318,8 @@ function fill(r) {
     $('q3').classList.remove('live')
     return
   }
-  const e = describeEvidence(r.read, RULES, r.fmt, clock)
-  answer(3, e.answer, r.read.status === 'done' ? 'none' : e.verdict, e.reason, e.why)
+  const e = r.evidence
+  answer(3, words(e.answer), r.read.status === 'done' ? 'none' : e.verdict, words(e.reason), words(e.why))
   $('q3').classList.toggle('live', r.read.status === 'testing')
   b.disabled = false
   b.setAttribute('aria-pressed', String(alertsOn))
@@ -400,9 +392,9 @@ function watch(r) {
   lastState = now
   if (!was) return // first look at this wall: no alert for what already happened
   const coin = base(symbol)
-  if (now.status === 'testing' && (was.status !== 'testing' || was.start !== now.start)) notify(`${coin} reached your wall at ${r.fmt(r.wall)}`)
+  if (now.status === 'testing' && (was.status !== 'testing' || was.start !== now.start)) notify(`${coin} reached your wall at ${r.fmt(r.wall)}. Approach: ${r.evidence.approach.toLowerCase()}`)
   else if (now.status === 'testing' && now.outcome !== was.outcome && (now.outcome === 'holding' || now.outcome === 'thrown')) {
-    notify(`${coin}: ${describeEvidence(r.read, RULES, r.fmt, clock).answer.toLowerCase()} at ${r.fmt(r.wall)}`)
+    notify(`${coin}: ${r.evidence.event.toLowerCase()} at ${r.fmt(r.wall)}`)
   }
 }
 
@@ -413,12 +405,21 @@ async function load(fresh) {
   const mine = ++loading
   const sym = symbol
   try {
-    const T = TF[tf]
-    const [minute, hour] = await Promise.all([loadCandles(sym, tf, 1000), loadCandles(sym, T.control, 400)])
-    if (mine !== loading) return
+    // The server fetches the candles and answers the three questions. It is told the coin, the
+    // chart on screen and your wall, and sends back what to show.
     const wall = Number.isFinite(walls[sym]) ? walls[sym] : null
-    const r = analyse({ minute, hour, wall, R: RULES, controlLabel: T.controlName })
+    const q = new URLSearchParams({ coin: base(sym), tf })
+    if (wall !== null) q.set('wall', String(wall))
+    const res = await fetch(`/api/read?${q}`, { cache: 'no-store' })
+    const r = await res.json().catch(() => null)
+    if (!res.ok || !r || !r.candles) throw new Error((r && r.error) || `the server answered ${res.status}`)
+    if (mine !== loading) return
+    r.fmt = (p) => formatPrice(p, r.decimals)
     last = r
+    if (r.page.refreshSeconds !== refreshSeconds) {
+      refreshSeconds = r.page.refreshSeconds
+      arm()
+    }
     draw(r, fresh)
     fill(r)
     watch(r)
@@ -426,7 +427,7 @@ async function load(fresh) {
     $('cmsg').hidden = true
     fetchedAt = Date.now()
     failed = false
-    $('src').textContent = sourceName()
+    $('src').textContent = r.source
   } catch (e) {
     if (mine !== loading) return
     failed = true
@@ -436,6 +437,11 @@ async function load(fresh) {
     }
   }
   tick()
+}
+
+function arm() {
+  clearInterval(timer)
+  timer = setInterval(() => load(false), refreshSeconds * 1000)
 }
 
 function setWall(p) {
@@ -475,8 +481,7 @@ function choose(sym) {
   url.searchParams.set('tf', tf)
   history.replaceState(null, '', url)
   for (const b of document.querySelectorAll('.chiprow button')) b.setAttribute('aria-current', String(b.dataset.s === sym))
-  clearInterval(timer)
-  timer = setInterval(() => load(false), RULES.chart.refreshSeconds * 1000)
+  arm()
   load(true)
 }
 
@@ -487,10 +492,8 @@ function showTimeframe() {
   const T = TF[tf]
   for (const b of document.querySelectorAll('.tfs button')) b.setAttribute('aria-pressed', String(b.dataset.tf === tf))
   $('pair').textContent = `/ USDT · ${T.name}`
-  $('tfnote').textContent = `Who's in control is read on the ${T.controlName}`
+  $('tfnote').textContent = "Who's in control and the evidence are read on the 1-minute chart"
   if (symbol) $('tv').href = `https://www.tradingview.com/chart/?symbol=BINANCE:${encodeURIComponent(symbol)}.P&interval=${T.tv}`
-  const mini = document.querySelector('#mini')
-  if (mini) mini.setAttribute('aria-label', `${T.controlName} chart with its highs and lows`)
 }
 for (const b of document.querySelectorAll('.tfs button')) {
   b.addEventListener('click', () => {

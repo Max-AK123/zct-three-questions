@@ -1,22 +1,25 @@
 // Runs the page on this computer: node dev-server.js, then open http://localhost:4600
-// Serves the files, and answers /api/binance the way the live site does.
+// Serves the page from public/, and answers /api/read and /api/binance the way the live site does.
+// To read from Binance spot only: TQ_SOURCE=spot node dev-server.js
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import relay from './api/binance.js'
+import read from './api/read.js'
 
-const ROOT = fileURLToPath(new URL('.', import.meta.url))
+const ROOT = fileURLToPath(new URL('./public/', import.meta.url))
+const API = { '/api/binance': relay, '/api/read': read }
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.png': 'image/png' }
 const PORT = process.env.PORT || 4600
 
 createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname
-  if (path === '/api/binance') {
+  if (API[path]) {
     res.status = (n) => ((res.statusCode = n), res)
-    res.json = (o) => res.end(JSON.stringify(o))
+    res.json = (o) => (res.setHeader('Content-Type', 'application/json'), res.end(JSON.stringify(o)))
     res.send = (s) => res.end(s)
-    return relay(req, res)
+    return API[path](req, res)
   }
   const file = normalize(join(ROOT, path === '/' ? 'index.html' : path))
   if (!file.startsWith(ROOT)) return res.writeHead(403).end()

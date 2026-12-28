@@ -1,9 +1,10 @@
-// MARKET DATA
+// THE COIN LIST
 //
-// Candles and the coin list come straight from Binance, in the viewer's own
-// browser. Binance futures first. If the viewer's country blocks it, the same
-// request goes through our own relay (api/binance.js, when the site is on
-// Vercel), and last of all to Binance spot.
+// The list for the coin finder comes straight from Binance, in the viewer's
+// own browser. Binance futures first. If the viewer's country blocks it, the
+// same request goes through our own relay (api/binance.js, when the site is on
+// Vercel), and last of all to Binance spot. The candles and the three answers
+// do not come through here: the page asks /api/read for those.
 
 const SOURCES = [
   { name: 'Binance futures', url: (path, q) => `https://fapi.binance.com/fapi/v1/${path}?${q}` },
@@ -42,10 +43,6 @@ async function ask(path, q) {
   throw last || new Error('No market data source answered')
 }
 
-export function sourceName() {
-  return chosen ? chosen.name : 'Binance'
-}
-
 const STABLE = new Set(['USDC', 'FDUSD', 'TUSD', 'BUSD', 'USDP', 'DAI', 'EUR', 'USDE', 'XUSD', 'BFUSD'])
 
 /** Every crypto coin trading against USDT, most traded first: [{ symbol, base, volume, change, price }]. */
@@ -67,8 +64,4 @@ export async function coins() {
     .map((r) => ({ symbol: r.symbol, base: r.symbol.slice(0, -4), volume: +r.quoteVolume, change: +r.priceChangePercent, price: r.lastPrice }))
     .filter((r) => !STABLE.has(r.base))
     .sort((a, b) => b.volume - a.volume)
-}
-
-export function candles(symbol, interval, limit) {
-  return ask('klines', `symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`)
 }

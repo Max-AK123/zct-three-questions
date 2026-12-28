@@ -2,9 +2,9 @@
 
 Pick any coin and the page walks you through the three price action questions from the video, live:
 
-1. Who's in control? Read on the 1-hour chart: the last two highs and lows, shown on a small 1-hour chart with HH / HL / LH / LL tags. A turn only counts as a high or low once price has moved about three normal candles away from it.
-2. Where will it be tested? You choose the wall. The page suggests the nearest 1-hour highs and lows (in the direction of control first), or you click the 1-minute chart to set your own.
-3. What's the evidence? When price reaches your wall, the page alerts you (sound, notification, flashing tab) and reads that touch only, candle by candle: how price got there (sprint or grind), closes through, wicks thrown back, attacks absorbed. When price clears the wall, the next touch is read fresh.
+1. Who's in control? Read on the 1-minute chart with the ZCT Momentum Screener's rule: 1-minute closes have held above the 120 SMMA for 2 hours and the 30 SMMA is above the 120 (the bulls), the mirror image below it (the bears), anything else nobody. A small 1-minute chart shows the two lines.
+2. Where will it be tested? You choose the wall. The page suggests the key levels: the high and the low of the previous finished 1-hour candle and of the previous finished 4-hour candle, the ones in the direction of control first. Or you click the chart to set your own.
+3. What's the evidence? When price reaches your wall, the page alerts you (sound, notification, flashing tab) and reads that touch only, with the ZCT approach reading: the biggest of the last 3 one-minute candles before the touch against the average candle of the 60 before them. A grind into a level favours the side attacking it, a spike favours the side defending it, and in between there is no clear edge. It also says what has happened at the wall since: closes through, wicks thrown back. A key level counts as tested only after the candle that made it has finished. When price clears the wall, the next touch is read fresh.
 
 It never gives buy or sell signals. It answers the questions, and the viewer decides. Your walls and the alert setting are kept in your own browser.
 
@@ -12,21 +12,27 @@ It looks like the ZCT Momentum Screener: the same colours, type and cards.
 
 ## Changing the rules
 
-Every number lives in one file: rules.js. Each setting has a plain-English note above it. Change a number and save, and the page uses it the next time it loads.
+Every number lives in one file: server/rules.js. Each setting has a plain-English note above it. Change a number, save and put the site online again, and the page uses it.
 
-| Setting                   | What it does                                                        | Now |
-|---------------------------|---------------------------------------------------------------------|-----|
-| control.lookbackCandles   | How far back it reads the 1-hour chart (240 = 10 days)              | 240 |
-| control.swingSize         | How far price must move away for a turn to count, in 1-hour candles | 3   |
-| control.sameSize          | Two highs this close count as "the same", not higher or lower       | 0.5 |
-| wall.suggestions          | How many walls to suggest                                           | 3   |
-| wall.zoneSize             | 0 = the wall is one exact price (the ZCT rule)                      | 0   |
-| evidence.approachCandles  | 1-minute candles that count as the approach                         | 10  |
-| evidence.spikeTimes       | A candle this many times normal size is a sprint                    | 4   |
-| evidence.closesThrough    | Closes through the wall in a row that count as holding it           | 2   |
-| evidence.resetSize        | How far price must close from the wall to end a touch               | 2   |
+The rules and the calculations run on the server and are never sent to the browser. A visitor sees the answers, the chart and the two lines, not the rule file or the code that works the answers out. The "Why?" notes on the page say what is read in general words, without the numbers.
 
-To change how an answer is worked out, not just a number, see engine.js. Each question has its own section there.
+| Setting                    | What it does                                                           | Now |
+|----------------------------|------------------------------------------------------------------------|-----|
+| control.slowLength         | The slow line price has to hold one side of (the 120 SMMA)             | 120 |
+| control.fastLength         | The fast line that has to be on the same side (the 30 SMMA)            | 30  |
+| control.holdMinutes        | How long price must have held one side of the slow line, in minutes    | 120 |
+| control.graceCloses        | Closes in a row on the wrong side that are forgiven                    | 5   |
+| control.minCandles         | 1-minute candles of history a coin needs to be read at all             | 280 |
+| wall.suggestions           | How many walls to suggest (four key levels at most)                    | 4   |
+| wall.zoneSize              | 0 = the wall is one exact price (the ZCT rule)                         | 0   |
+| evidence.recentCandles     | The last 1-minute candles checked for the biggest one                  | 3   |
+| evidence.averageCandles    | Candles before those that make "normal size" for the approach          | 60  |
+| evidence.grindBelow        | Under this many times normal, the approach is a grind                  | 1.5 |
+| evidence.spikeFrom         | At this many times normal or more, it is a spike                       | 4   |
+| evidence.closesThrough     | Closes through the wall in a row that count as holding it              | 2   |
+| evidence.resetSize         | How far price must close from the wall to end a touch                  | 2   |
+
+To change how an answer is worked out, not just a number, see server/engine.js. Each question has its own section there.
 
 After changing anything, run the checks: npm test
 
@@ -34,18 +40,32 @@ After changing anything, run the checks: npm test
 
     node dev-server.js
 
-Then open http://localhost:4600. Add ?coin=SOL to the address to open a coin directly.
+Then open http://localhost:4600. Add ?coin=SOL to the address to open a coin directly. To read from Binance spot only, start it with TQ_SOURCE=spot set.
 
 ## Files
 
-- index.html, styles.css: the page and its look.
-- app.js: the coin finder, the charts, your wall, the alerts and the marks.
-- engine.js: the three answers, worked out from candles. It has no page code, so it can be tested on its own.
-- rules.js: every number the engine uses.
-- data.js: live candles from Binance futures, straight from the viewer's browser. If their country blocks it, the request goes through api/binance.js (our relay, on Vercel), and last of all to Binance spot.
+What the visitor's browser gets (the public folder, the only one that is served):
+
+- public/index.html, public/styles.css: the page and its look.
+- public/app.js: the coin finder, the charts, your wall, the alerts and the marks. It only draws: every 10 seconds it asks /api/read for the coin, the chart on screen and your wall, and shows what comes back.
+  The timeframe buttons change the chart on screen only: who's in control and the evidence are always read on 1-minute candles, so the touch marks are drawn on the 1-minute chart.
+- public/data.js: the coin list for the finder, from Binance futures straight from the viewer's browser. If their country blocks it, the request goes through api/binance.js (our relay), and last of all to Binance spot.
+- public/vendor/: TradingView Lightweight Charts (Apache 2.0).
+
+What stays on the server:
+
+- server/rules.js: every number the engine uses.
+- server/engine.js: the three answers, worked out from candles. It has no page or network code, so it can be tested on its own.
+- server/market.js: fetches the candles (Binance futures, then Binance spot). Candles are shared between viewers for a few seconds, and a coin already loaded is topped up with its newest candles only, to keep the load on Binance small.
+- server/read.js: runs the engine and builds what the page is sent: the answers in words, the candles and lines to draw, the marks for the latest touch.
+- api/read.js: the address the page asks, /api/read?coin=BTC&tf=1m&wall=95000.
+- api/binance.js: the relay for the coin list.
+
+Checks:
+
 - test/engine.test.js: checks the engine against made-up charts where the right answer is obvious.
-- vendor/: TradingView Lightweight Charts (Apache 2.0).
+- test/read.test.js: checks what the page is sent, that no rule number or engine file reaches the public folder, and the candle store.
 
 ## Putting it online
 
-It's a static page plus one small relay function, built for Vercel like the screener. Import the GitHub repo into Vercel and it deploys with no settings (vercel.json pins the relay to Frankfurt).
+It's a static page (the public folder) plus two small functions (api/read.js and api/binance.js), built for Vercel like the screener. Import the GitHub repo into Vercel and it deploys with no settings: vercel.json serves the public folder only and pins the functions to Frankfurt.
