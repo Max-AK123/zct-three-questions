@@ -47,8 +47,8 @@ Then open http://localhost:4600. Add ?coin=SOL to the address to open a coin dir
 What the visitor's browser gets (the public folder, the only one that is served):
 
 - public/index.html, public/styles.css: the page and its look.
-- public/app.js: the coin finder, the charts, your wall, the alerts and the marks. It only draws: every 10 seconds it asks /api/read for the coin, the chart on screen and your wall, and shows what comes back.
-  The timeframe buttons change the chart on screen only: who's in control and the evidence are always read on 1-minute candles, so the touch marks are drawn on the 1-minute chart.
+- public/app.js: the coin finder, the charts, your wall and the alerts. It only draws: every 10 seconds it asks /api/read for the coin, the chart on screen and your wall, and shows what comes back.
+  The timeframe buttons change the chart on screen only: who's in control and the evidence are always read on 1-minute candles, so the one thing marked on the chart is drawn on the 1-minute chart: the two closes through your wall are highlighted and labelled "Entry trigger confirmed". Reaching the wall, wicks thrown back and the approach are not marked on the chart; question 3 tells them.
 - public/data.js: the coin list for the finder, from Binance futures straight from the viewer's browser. If their country blocks it, the request goes through api/binance.js (our relay), and last of all to Binance spot.
 - public/vendor/: TradingView Lightweight Charts (Apache 2.0).
 
@@ -57,7 +57,7 @@ What stays on the server:
 - server/rules.js: every number the engine uses.
 - server/engine.js: the three answers, worked out from candles. It has no page or network code, so it can be tested on its own.
 - server/market.js: fetches the candles (Binance futures, then Binance spot). Candles are shared between viewers for a few seconds, and a coin already loaded is topped up with its newest candles only, to keep the load on Binance small.
-- server/read.js: runs the engine and builds what the page is sent: the answers in words, the candles to draw, the marks for the latest touch.
+- server/read.js: runs the engine and builds what the page is sent: the answers in words, the candles to draw, the candles that confirmed a break of the wall.
 - api/read.js: the address the page asks, /api/read?coin=BTC&tf=1m&wall=95000.
 - api/binance.js: the relay for the coin list.
 

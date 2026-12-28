@@ -45,10 +45,35 @@ test('the reading carries the three answers and what the charts draw', () => {
   assert.equal(v.evidence.verdict, 'bulls')
   assert.equal(v.evidence.event, 'Bulls broke through')
   assert.match(v.evidence.approach, /^Grind, 1\.0x normal$/)
-  const texts = v.read.marks.map((m) => m.text).filter(Boolean)
-  assert.deepEqual(texts, ['Grind 1.0x', 'Reached the wall', 'Thrown back', 'Broke through'])
-  assert.equal(v.read.shade.length, 3)
-  assert.ok(v.read.marks.every((m) => m.t >= T0 && m.position && m.shape && m.tone))
+  // On the chart: only the two closes through the wall (minutes 381 and 382), highlighted, the second one labelled.
+  // No mark for reaching the wall, for the wick thrown back, or for the grind.
+  const confirmed = [T0 + 381 * MIN, T0 + 382 * MIN]
+  assert.deepEqual(v.read.marks.map((m) => [m.t, m.text]), [[confirmed[0], ''], [confirmed[1], 'Entry trigger confirmed']])
+  assert.deepEqual(v.read.shade, confirmed)
+  assert.ok(v.read.marks.every((m) => m.position === 'aboveBar' && m.shape === 'circle' && m.tone === 'confirmed'))
+})
+
+test('price at the wall with no two closes through it yet: nothing is marked on the chart', () => {
+  // The wall is where the forming candle trades: reached, but not confirmed.
+  const v = view({ ...base, wall: 139.93 })
+  assert.equal(v.read.status, 'testing')
+  assert.deepEqual(v.read.marks, [])
+  assert.deepEqual(v.read.shade, [])
+})
+
+test('two closes through, then price falls back and leaves: the closes stay marked, and the words say it was lost', () => {
+  // Climb to 138.2 by minute 382 (two closes above 138), then fall 0.1 a minute.
+  const turned = Array.from({ length: 401 }, (_, i) => {
+    const at = (n) => (n <= 382 ? 100 + n * 0.1 : 138.2 - (n - 382) * 0.1)
+    const o = at(i - 1)
+    const c = at(i)
+    return kline(T0 + i * MIN, MIN, o, Math.max(o, c) + 0.05, Math.min(o, c) - 0.05, c)
+  })
+  const v = view({ ...base, minute: turned, wall: 138 })
+  assert.equal(v.read.status, 'done')
+  assert.equal(v.read.outcome, 'lost')
+  assert.equal(v.evidence.event, 'Bulls broke through, then lost it')
+  assert.deepEqual(v.read.marks.map((m) => [m.t, m.text]), [[T0 + 381 * MIN, ''], [T0 + 382 * MIN, 'Entry trigger confirmed']])
 })
 
 test('no wall: answers one and two only', () => {

@@ -1,8 +1,8 @@
 // THE READING THE PAGE GETS
 //
 // Runs the engine on the server and hands the page only what it shows: the
-// three answers in words, the candles to draw, and the marks for the latest
-// touch. The rules and the calculations stay here. The page never receives
+// three answers in words, the candles to draw, and the candles that confirmed
+// a break of the wall. The rules and the calculations stay here. The page never receives
 // rules.js or engine.js.
 //
 // How "who's in control" is worked out is not told to the page at all: it gets
@@ -30,28 +30,24 @@ export function parse(params) {
   return { symbol: `${coin}USDT`, tf, wall }
 }
 
-/** The marks for the latest touch on the 1-minute chart: where, which shape, what it says. */
+/**
+ * The one thing marked on the 1-minute chart: the closes that confirmed the
+ * break of the wall (the entry trigger). Each of those candles is highlighted
+ * and the last one carries the label. Nothing else about the touch is drawn:
+ * how price came in is told by question 3, not on the chart.
+ */
 function marksFor(rd, closed, R) {
   const marks = []
   const shade = []
-  if (rd.status === 'waiting') return { marks, shade }
-  const at = (i) => closed[i].t
-  const up = rd.dir === 1
-  const withAttack = up ? 'belowBar' : 'aboveBar'
-  const atWall = up ? 'aboveBar' : 'belowBar'
-  const a = rd.approach
-  for (let i = a.from; i <= a.to; i++) shade.push(at(i))
-  if (a.to >= a.from) {
-    marks.push({ t: at(a.kind === 'grind' ? a.from : a.biggest), position: withAttack, shape: a.kind === 'spike' ? (up ? 'arrowUp' : 'arrowDown') : 'circle', size: 0.4, tone: 'approach', text: `${a.kind[0].toUpperCase()}${a.kind.slice(1)} ${a.ratio.toFixed(1)}x` })
+  if (rd.status === 'waiting' || !(rd.broke >= 0)) return { marks, shade }
+  const n = R.evidence.closesThrough
+  if (!closed[rd.broke + n - 1]) return { marks, shade }
+  const position = rd.dir === 1 ? 'aboveBar' : 'belowBar'
+  for (let j = 0; j < n; j++) {
+    const t = closed[rd.broke + j].t
+    shade.push(t)
+    marks.push({ t, position, shape: 'circle', size: 0.5, tone: 'confirmed', text: j === n - 1 ? 'Entry trigger confirmed' : '' })
   }
-  marks.push({ t: at(rd.start), position: atWall, shape: 'square', size: 0.5, tone: 'wall', text: 'Reached the wall' })
-  const thrown = rd.thrown.slice(-3)
-  thrown.forEach((i, n) => marks.push({ t: at(i), position: atWall, shape: up ? 'arrowDown' : 'arrowUp', tone: 'thrown', text: n === thrown.length - 1 ? 'Thrown back' : '' }))
-  if (rd.broke >= 0) {
-    const n = R.evidence.closesThrough
-    for (let j = 0; j < n && closed[rd.broke + j]; j++) marks.push({ t: at(rd.broke + j), position: atWall, shape: 'circle', size: 0.5, tone: 'broke', text: j === n - 1 ? 'Broke through' : '' })
-  }
-  marks.sort((x, y) => x.t - y.t)
   return { marks, shade }
 }
 
@@ -95,7 +91,7 @@ export function view({ symbol, tf = '1m', source = 'Binance', minute, hour1, hou
       dir: rd.dir ?? null,
       startTime: rd.startTime ?? null,
       zone: rd.zone,
-      // The touch is read on 1-minute candles, so its marks belong on the 1-minute chart only.
+      // The confirming closes are 1-minute candles, so they are marked on the 1-minute chart only.
       ...(r.onMinutes ? marksFor(rd, r.closed, R) : { marks: [], shade: [] }),
     }
     out.evidence = { verdict: e.verdict, answer: e.answer, reason: e.reason, why: e.why, event: e.event, approach: rd.approach ? approachWords(rd.approach) : '' }

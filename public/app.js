@@ -53,7 +53,7 @@ function formatPrice(p, decimals) {
 // The server writes a clock time in a sentence as {{milliseconds}}: print it in the viewer's own time.
 const words = (s) => (s || '').replace(/\{\{(\d+)\}\}/g, (_, ms) => clock(+ms))
 const bar = (k) => ({ time: local(k[0]), open: k[1], high: k[2], low: k[3], close: k[4] })
-const TONE = { approach: AMBER, wall: INK, thrown: DOWN, broke: TEAL }
+const TONE = { confirmed: TEAL }
 function store(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback }
 }
@@ -85,7 +85,7 @@ const chartOptions = {
 }
 const chart = LW.createChart($('chart'), chartOptions)
 const band = chart.addSeries(LW.AreaSeries, {
-  priceScaleId: 'band', lineColor: 'rgba(0,0,0,0)', topColor: 'rgba(224,185,90,.30)', bottomColor: 'rgba(224,185,90,.30)',
+  priceScaleId: 'band', lineColor: 'rgba(0,0,0,0)', topColor: 'rgba(43,139,137,.22)', bottomColor: 'rgba(43,139,137,.22)',
   priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
   autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 1 } }),
 })
@@ -233,7 +233,8 @@ function draw(r, fresh) {
   zone.setData([])
   wallLine.setData([{ time: bars[0].time, value: r.wall }, { time: end, value: r.wall }])
 
-  // The marks for the latest touch come from the server (1-minute chart only). Marks older than the chart are left off.
+  // The only thing marked is the closes that confirmed the break (the entry trigger): those candles are
+  // highlighted and labelled. They come from the server, 1-minute chart only; older than the chart, left off.
   const first = bars[0].time
   const seen = (x) => x.time >= first
   band.setData(rd.shade.map((t) => ({ time: local(t), value: 1 })).filter(seen))

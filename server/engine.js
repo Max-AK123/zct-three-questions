@@ -314,7 +314,8 @@ export function readLatestTouch(candles, wall, R, avg, now, since = null) {
   }
   const lastClose = closed[stop].c
   let outcome
-  if (latest.end >= 0) outcome = beyond(lastClose) ? 'broke' : 'thrown'
+  // A finished touch that had its closes through and then came back is "broke through, then lost it", not a wick thrown back.
+  if (latest.end >= 0) outcome = beyond(lastClose) ? 'broke' : broke >= 0 ? 'lost' : 'thrown'
   else if (streak >= E.closesThrough || (broke >= 0 && beyond(lastClose))) outcome = 'holding'
   else if (broke >= 0) outcome = 'lost'
   else if (thrown.length) outcome = 'thrown'
