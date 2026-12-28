@@ -41,7 +41,9 @@ export const RULES = {
   // QUESTION 2: WHERE WILL IT BE TESTED?  (you choose the wall)
   // The tool suggests the key levels: the high and the low of the previous
   // finished 1-hour candle and of the previous finished 4-hour candle. The ones
-  // in the direction of control come first. You can pick one or click the chart.
+  // in the direction of control come first (the lows for the bears, the highs
+  // for the bulls). A level price is already through is still shown, marked as
+  // already broken. You can pick one or click the chart.
   // ---------------------------------------------------------------------------
   wall: {
     // How many walls to suggest (there are four key levels at most).

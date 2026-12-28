@@ -34,9 +34,10 @@ test('the reading carries the three answers and what the charts draw', () => {
   assert.equal(v.candles.length, 401)
   assert.equal(v.candles[0].length, 5)
   assert.equal(v.picture.length, 240)
-  assert.equal(v.control.lines[0].length, 3)
-  assert.equal(v.control.lines.at(-1)[0], v.candles.at(-1)[0])
-  assert.deepEqual(v.suggestions.map((w) => [w.p, w.kind]), [[150, 'resistance'], [129.9, 'support'], [99, 'support']])
+  // Who's in control: the answer only. No reason, no lines, nothing about how it is worked out.
+  assert.deepEqual(v.control, { side: 'bulls', answer: 'Bulls in control', reason: '' })
+  // Price is already above the previous 1-hour high (136): it stays in the list, marked as broken.
+  assert.deepEqual(v.suggestions.map((w) => [w.p, w.kind, w.broken]), [[150, 'resistance', false], [136, 'support', true], [129.9, 'support', false], [99, 'support', false]])
   // The climb reached 138 on small steady candles (a grind). The first candle there wicked through and closed
   // back on the wall, the next ones closed through it and price moved away.
   assert.equal(v.read.status, 'done')
@@ -63,7 +64,6 @@ test('another timeframe on screen: its candles are sent, the answers still come 
   assert.equal(v.onMinutes, false)
   assert.equal(v.candles.length, 30)
   assert.equal(v.control.side, 'bulls')
-  assert.equal(v.control.lines.length, 240)
   assert.equal(v.read.status, 'done')
   assert.deepEqual(v.read.marks, [])
 })
@@ -72,13 +72,14 @@ test('the rules stay on the server: not in the reading, not in the page files', 
   const sent = JSON.stringify(view({ ...base, wall: 138 }))
   const secret = /slowLength|fastLength|holdMinutes|graceCloses|minCandles|recentCandles|averageCandles|grindBelow|spikeFrom|closesThrough|resetSize/
   assert.doesNotMatch(sent, secret)
-  assert.doesNotMatch(sent, /forgiven|times normal is|of the 60 before/)
+  assert.doesNotMatch(sent, /forgiven|times normal is|of the 60 before|SMMA|moving average|held (above|below)/i)
   const dir = fileURLToPath(new URL('../public/', import.meta.url))
   const files = readdirSync(dir).filter((f) => /\.(js|html)$/.test(f))
   assert.ok(files.includes('app.js') && !files.includes('engine.js') && !files.includes('rules.js'))
   for (const f of files) {
     const text = readFileSync(dir + f, 'utf8')
     assert.doesNotMatch(text, secret, f)
+    assert.doesNotMatch(text, /SMMA|moving average/i, f)
     assert.doesNotMatch(text, /engine\.js'|rules\.js'|\.\.\/server/, f)
   }
 })

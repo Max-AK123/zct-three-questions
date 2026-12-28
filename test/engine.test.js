@@ -111,10 +111,20 @@ test('bears in control: the lows below price first. Nobody: the nearest each way
   assert.deepEqual(suggestWalls(levels, { side: 'nobody' }, 105, RULES, fmt).map((w) => w.p), [106, 102, 108, 97])
 })
 
-test('a level price is already through is left out, and two at one price are one', () => {
+test('a bearish coin always gets the 1-hour and 4-hour lows, also once price is below them', () => {
   const levels = keyLevels(H1, H4, AT)
-  // Price is above the 1-hour high: only the 4-hour high is still ahead.
-  assert.deepEqual(suggestWalls(levels, { side: 'bulls' }, 107, RULES, fmt).map((w) => w.p), [108, 102, 97])
+  const got = (price) => suggestWalls(levels, { side: 'bears' }, price, RULES, fmt).map((w) => [w.p, w.kind, w.broken])
+  // Under the 1-hour low, above the 4-hour low: the low still ahead first, then the broken one, then the highs.
+  assert.deepEqual(got(100), [[97, 'support', false], [102, 'resistance', true], [106, 'resistance', false], [108, 'resistance', false]])
+  // Under both lows: both are still listed first, the nearest first, as broken levels now overhead.
+  assert.deepEqual(got(96), [[97, 'resistance', true], [102, 'resistance', true], [106, 'resistance', false], [108, 'resistance', false]])
+  assert.equal(suggestWalls(levels, { side: 'bears' }, 96, RULES, fmt)[1].name, 'previous 1-hour low, already broken')
+})
+
+test('a level price is already through stays in the list as broken, and two at one price are one', () => {
+  const levels = keyLevels(H1, H4, AT)
+  // Bulls, price above the 1-hour high: the 4-hour high is still ahead, the 1-hour high is broken and now support.
+  assert.deepEqual(suggestWalls(levels, { side: 'bulls' }, 107, RULES, fmt).map((w) => [w.p, w.kind, w.broken]), [[108, 'resistance', false], [106, 'support', true], [102, 'support', false], [97, 'support', false]])
   const same = keyLevels([bar(0, HOUR, 108, 101), bar(HOUR, HOUR, 999, 1)], H4, HOUR + MIN)
   const s = suggestWalls(same, { side: 'bulls' }, 105, RULES, fmt)
   assert.deepEqual([s[0].p, s[0].name], [108, 'previous 4-hour and 1-hour high'])

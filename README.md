@@ -2,8 +2,8 @@
 
 Pick any coin and the page walks you through the three price action questions from the video, live:
 
-1. Who's in control? Read on the 1-minute chart with the ZCT Momentum Screener's rule: 1-minute closes have held above the 120 SMMA for 2 hours and the 30 SMMA is above the 120 (the bulls), the mirror image below it (the bears), anything else nobody. A small 1-minute chart shows the two lines.
-2. Where will it be tested? You choose the wall. The page suggests the key levels: the high and the low of the previous finished 1-hour candle and of the previous finished 4-hour candle, the ones in the direction of control first. Or you click the chart to set your own.
+1. Who's in control? Read on the 1-minute chart with the ZCT Momentum Screener's rule: 1-minute closes have held above the 120 SMMA for 2 hours and the 30 SMMA is above the 120 (the bulls), the mirror image below it (the bears), anything else nobody. The page shows the answer only (Bulls, Bears or Nobody in control): no reason, no "Why?" note and no moving average lines, so a visitor is not told how it is worked out. A small 1-minute chart sits under the answer.
+2. Where will it be tested? You choose the wall. The page suggests the key levels: the high and the low of the previous finished 1-hour candle and of the previous finished 4-hour candle, the ones in the direction of control first (the lows for a bearish coin, the highs for a bullish one). All four are always listed: a level price is already through is marked "already broken". Or you click the chart to set your own.
 3. What's the evidence? When price reaches your wall, the page alerts you (sound, notification, flashing tab) and reads that touch only, with the ZCT approach reading: the biggest of the last 3 one-minute candles before the touch against the average candle of the 60 before them. A grind into a level favours the side attacking it, a spike favours the side defending it, and in between there is no clear edge. It also says what has happened at the wall since: closes through, wicks thrown back. A key level counts as tested only after the candle that made it has finished. When price clears the wall, the next touch is read fresh.
 
 It never gives buy or sell signals. It answers the questions, and the viewer decides. Your walls and the alert setting are kept in your own browser.
@@ -14,7 +14,7 @@ It looks like the ZCT Momentum Screener: the same colours, type and cards.
 
 Every number lives in one file: server/rules.js. Each setting has a plain-English note above it. Change a number, save and put the site online again, and the page uses it.
 
-The rules and the calculations run on the server and are never sent to the browser. A visitor sees the answers, the chart and the two lines, not the rule file or the code that works the answers out. The "Why?" notes on the page say what is read in general words, without the numbers.
+The rules and the calculations run on the server and are never sent to the browser. A visitor sees the answers and the chart, not the rule file or the code that works the answers out. For who's in control the page is sent the answer alone. The "Why?" note on the evidence says what is read in general words, without the numbers.
 
 | Setting                    | What it does                                                           | Now |
 |----------------------------|------------------------------------------------------------------------|-----|
@@ -57,7 +57,7 @@ What stays on the server:
 - server/rules.js: every number the engine uses.
 - server/engine.js: the three answers, worked out from candles. It has no page or network code, so it can be tested on its own.
 - server/market.js: fetches the candles (Binance futures, then Binance spot). Candles are shared between viewers for a few seconds, and a coin already loaded is topped up with its newest candles only, to keep the load on Binance small.
-- server/read.js: runs the engine and builds what the page is sent: the answers in words, the candles and lines to draw, the marks for the latest touch.
+- server/read.js: runs the engine and builds what the page is sent: the answers in words, the candles to draw, the marks for the latest touch.
 - api/read.js: the address the page asks, /api/read?coin=BTC&tf=1m&wall=95000.
 - api/binance.js: the relay for the coin list.
 

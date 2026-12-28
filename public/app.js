@@ -1,6 +1,6 @@
 // THE PAGE
 //
-// Finds the coin, draws the 1-minute chart and a small 1-hour chart, lets you
+// Finds the coin, draws the chart and a small picture of the last hours, lets you
 // choose your wall, and watches it: when price gets there, it alerts you and
 // shows the evidence for that touch.
 //
@@ -19,8 +19,8 @@ const AMBER = '#c98a12'
 const WALLS = 'tq-walls'
 const ALERTS = 'tq-alerts'
 const TFKEY = 'tq-tf'
-// Only the timeframes the video uses. They change the chart on screen only: who's in control and
-// the evidence are always read on 1-minute candles, and the key levels on the 1-hour and 4-hour.
+// Only the timeframes the video uses. They change the chart on screen only: the three answers
+// come from the server and do not depend on it.
 const TF = {
   '1m': { name: '1-minute', tv: '1' },
   '15m': { name: '15-minute', tv: '15' },
@@ -115,10 +115,6 @@ const price = chart.addSeries(LW.CandlestickSeries, {
   },
 })
 const wallLine = chart.addSeries(LW.LineSeries, { color: INK, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: 'Your wall', autoscaleInfoProvider: () => null })
-// The two lines question 1 is read from, drawn on the 1-minute chart.
-const lineOptions = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null }
-const fastLine = chart.addSeries(LW.LineSeries, { ...lineOptions, color: GREY, lineWidth: 1 })
-const slowLine = chart.addSeries(LW.LineSeries, { ...lineOptions, color: GREY, lineWidth: 2 })
 const markers = LW.createSeriesMarkers(price, [])
 let suggestionLines = []
 
@@ -182,8 +178,7 @@ document.addEventListener('keydown', (e) => {
 })
 
 // ---------------------------------------------------------------------------
-// The small picture for question 1: the last hours of 1-minute candles with
-// the slow line (thick) and the fast line (thin)
+// The small picture for question 1: the last hours of 1-minute candles
 // ---------------------------------------------------------------------------
 const mini = LW.createChart($('mini'), {
   ...chartOptions,
@@ -195,22 +190,12 @@ const mini = LW.createChart($('mini'), {
   handleScale: false,
 })
 const miniPrice = mini.addSeries(LW.CandlestickSeries, { upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceLineVisible: false, lastValueVisible: false })
-const miniFast = mini.addSeries(LW.LineSeries, { color: GREY, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
-const miniSlow = mini.addSeries(LW.LineSeries, { color: GREY, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
-
-const sideColour = (side) => (side === 'bulls' ? TEAL : side === 'bears' ? DOWN : GREY)
 
 function drawMini(r) {
-  const c = r.control
   const view = r.picture
   if (!view.length) return
   miniPrice.setData(view.map(bar))
-  const lines = c.lines.filter((p) => p[0] >= view[0][0])
-  miniSlow.applyOptions({ color: sideColour(c.side) })
-  miniSlow.setData(lines.map((p) => ({ time: local(p[0]), value: p[1] })))
-  miniFast.setData(lines.map((p) => ({ time: local(p[0]), value: p[2] })))
   mini.timeScale().fitContent()
-  $('mini').setAttribute('aria-label', `1-minute chart with the ${c.slowName} and the ${c.fastName}`)
 }
 
 // ---------------------------------------------------------------------------
@@ -234,11 +219,6 @@ function draw(r, fresh) {
   suggestionLines = r.suggestions.filter((w) => w.p !== r.wall).map((w) =>
     price.createPriceLine({ price: w.p, color: GREY, lineWidth: 1, lineStyle: LW.LineStyle.Dashed, axisLabelVisible: true, axisLabelColor: '#a3adad', title: w.kind === 'resistance' ? 'Suggested resistance' : 'Suggested support' })
   )
-  // The lines question 1 is read from. They are 1-minute lines, so only the 1-minute chart carries them.
-  slowLine.applyOptions({ color: sideColour(r.control.side), priceFormat: pf, title: r.control.slowName })
-  fastLine.applyOptions({ priceFormat: pf })
-  slowLine.setData(r.onMinutes ? r.control.lines.map((p) => ({ time: local(p[0]), value: p[1] })) : [])
-  fastLine.setData(r.onMinutes ? r.control.lines.map((p) => ({ time: local(p[0]), value: p[2] })) : [])
 
   const rd = r.read
   keepInView = rd ? [rd.zone.top, rd.zone.bottom] : r.suggestions.slice(0, 1).map((w) => w.p)
@@ -278,7 +258,7 @@ function answer(n, text, cls, reason, why) {
 
 function fill(r) {
   const c = r.control
-  answer(1, c.answer, c.side, c.reason, c.why)
+  answer(1, c.answer, c.side, c.reason, '')
   queueMicrotask(fillStrip)
   drawMini(r)
 
@@ -492,7 +472,7 @@ function showTimeframe() {
   const T = TF[tf]
   for (const b of document.querySelectorAll('.tfs button')) b.setAttribute('aria-pressed', String(b.dataset.tf === tf))
   $('pair').textContent = `/ USDT · ${T.name}`
-  $('tfnote').textContent = "Who's in control and the evidence are read on the 1-minute chart"
+  $('tfnote').textContent = 'The timeframe changes the chart only. The three answers stay the same.'
   if (symbol) $('tv').href = `https://www.tradingview.com/chart/?symbol=BINANCE:${encodeURIComponent(symbol)}.P&interval=${T.tv}`
 }
 for (const b of document.querySelectorAll('.tfs button')) {

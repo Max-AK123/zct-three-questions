@@ -1,9 +1,12 @@
 // THE READING THE PAGE GETS
 //
 // Runs the engine on the server and hands the page only what it shows: the
-// three answers in words, the candles and lines to draw, and the marks for the
-// latest touch. The rules and the calculations stay here. The page never
-// receives rules.js or engine.js.
+// three answers in words, the candles to draw, and the marks for the latest
+// touch. The rules and the calculations stay here. The page never receives
+// rules.js or engine.js.
+//
+// How "who's in control" is worked out is not told to the page at all: it gets
+// the answer only. No reason, no lines, no numbers.
 import { RULES } from './rules.js'
 import { analyse, describeEvidence, approachWords } from './engine.js'
 
@@ -59,10 +62,7 @@ function marksFor(rd, closed, R) {
 export function view({ symbol, tf = '1m', source = 'Binance', minute, hour1, hour4, shown = null, wall = null, now = Date.now(), R = RULES }) {
   const r = analyse({ minute, hour1, hour4, shown, wall, R, now })
   const row = (k) => [k.t, k.o, k.h, k.l, k.c]
-  const tidy = (x) => +x.toFixed(r.decimals + 2)
   const picture = r.minutes.slice(-R.control.pictureCandles)
-  // The two lines: the whole 1-minute chart when that is on screen, else just the small picture.
-  const from = r.onMinutes ? 0 : picture[0].t
   const c = r.control
   const out = {
     symbol,
@@ -77,13 +77,10 @@ export function view({ symbol, tf = '1m', source = 'Binance', minute, hour1, hou
     control: {
       side: c.side,
       answer: c.answer,
-      reason: c.reason,
-      why: c.why,
-      slowName: `${R.control.slowLength} SMMA`,
-      fastName: `${R.control.fastLength} SMMA`,
-      lines: c.lines.filter((p) => p.t >= from).map((p) => [p.t, tidy(p.slow), tidy(p.fast)]),
+      // The only reason ever given is that the coin is too new to read.
+      reason: c.unread ? c.reason : '',
     },
-    suggestions: r.suggestions.map((w) => ({ p: w.p, kind: w.kind, name: w.name })),
+    suggestions: r.suggestions.map((w) => ({ p: w.p, kind: w.kind, name: w.name, broken: w.broken })),
     wall: Number.isFinite(wall) ? wall : null,
     read: null,
     evidence: null,

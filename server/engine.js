@@ -119,7 +119,7 @@ export function whoIsInControl(minute, R, fmt) {
   for (let i = 0; i <= last; i++) if (slow[i] != null) lines.push({ t: minute[i].t, slow: slow[i], fast: fast[i] })
   const base = { slow: slow[last], fast: fast[last], lines, above: 0, below: 0 }
   if (closes.length < C.minCandles || slow[last] == null) {
-    return { ...base, side: 'nobody', answer: 'Nobody in control', reason: 'This coin has too little history to read yet.', why: `Who's in control is read from the ${S} on the 1-minute chart, and that needs about ${duration(C.minCandles)} of candles.` }
+    return { ...base, unread: true, side: 'nobody', answer: 'Nobody in control', reason: 'This coin has too little history to read yet.', why: `Who's in control is read from the ${S} on the 1-minute chart, and that needs about ${duration(C.minCandles)} of candles.` }
   }
   const above = heldMinutes(closes, slow, 1, C.graceCloses)
   const below = heldMinutes(closes, slow, -1, C.graceCloses)
@@ -171,9 +171,11 @@ export function keyLevels(hour1, hour4, now) {
 }
 
 /**
- * The key levels price has not got through yet, the ones in the direction of
- * control first, nearest first. A high above price is resistance, a low below
- * price is support. A level price is already through is left out.
+ * All the key levels, the ones in the direction of control first: the lows for
+ * the bears, the highs for the bulls. Within each, the ones price has not got
+ * through yet come first, nearest first. A level price is already through is
+ * still shown, marked as broken: a broken low sits above price and is now
+ * resistance, a broken high sits below price and is now support.
  */
 export function suggestWalls(levels, control, price, R, fmt) {
   const merge = (list) => {
@@ -185,15 +187,25 @@ export function suggestWalls(levels, control, price, R, fmt) {
     }
     return out
   }
-  const above = merge(levels.filter((l) => l.edge === 'high' && l.p > price)).sort((a, b) => a.p - b.p).map((l) => ({ ...l, kind: 'resistance' }))
-  const below = merge(levels.filter((l) => l.edge === 'low' && l.p < price)).sort((a, b) => b.p - a.p).map((l) => ({ ...l, kind: 'support' }))
+  const nearest = (a, b) => Math.abs(a.p - price) - Math.abs(b.p - price)
+  const side = (edge) => {
+    const all = merge(levels.filter((l) => l.edge === edge))
+    const broken = (l) => (edge === 'high' ? l.p < price : l.p > price)
+    const [ahead, behind] = edge === 'high' ? ['resistance', 'support'] : ['support', 'resistance']
+    return [
+      ...all.filter((l) => !broken(l)).sort(nearest).map((l) => ({ ...l, kind: ahead, broken: false })),
+      ...all.filter(broken).sort(nearest).map((l) => ({ ...l, kind: behind, broken: true, name: `${l.name}, already broken` })),
+    ]
+  }
+  const highs = side('high')
+  const lows = side('low')
   let list
-  if (control.side === 'bears') list = [...below, ...above]
-  else if (control.side === 'bulls') list = [...above, ...below]
+  if (control.side === 'bears') list = [...lows, ...highs]
+  else if (control.side === 'bulls') list = [...highs, ...lows]
   else {
     // Nobody in control: the nearest one each way first.
     list = []
-    for (let i = 0; i < Math.max(above.length, below.length); i++) list.push(...above.slice(i, i + 1), ...below.slice(i, i + 1))
+    for (let i = 0; i < Math.max(highs.length, lows.length); i++) list.push(...highs.slice(i, i + 1), ...lows.slice(i, i + 1))
   }
   return list.slice(0, R.wall.suggestions).map((w) => ({ ...w, label: `${fmt(w.p)} ${w.kind}` }))
 }
