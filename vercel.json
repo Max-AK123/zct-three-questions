@@ -1,5 +1,25 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["fra1"],
-  "outputDirectory": "public"
+  "regions": [
+    "fra1"
+  ],
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/three-questions/full",
+      "destination": "/full.html"
+    },
+    {
+      "source": "/full",
+      "destination": "/full.html"
+    },
+    {
+      "source": "/three-questions",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/three-questions/:path*",
+      "destination": "/:path*"
+    }
+  ]
 }

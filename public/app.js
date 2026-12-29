@@ -80,7 +80,7 @@ const chartOptions = {
   layout: { background: { color: '#ffffff' }, textColor: '#6b7575', fontSize: 11, fontFamily: '"PT Sans", system-ui, sans-serif' },
   grid: { vertLines: { color: '#f1f4f4' }, horzLines: { color: '#f1f4f4' } },
   rightPriceScale: { borderColor: '#e2e7e7' },
-  timeScale: { borderColor: '#e2e7e7', timeVisible: true, secondsVisible: false, rightOffset: 6 },
+  timeScale: { borderColor: '#e2e7e7', timeVisible: true, secondsVisible: false, rightOffset: 14 },
   crosshair: { mode: LW.CrosshairMode.Normal },
 }
 const chart = LW.createChart($('chart'), chartOptions)
@@ -207,7 +207,7 @@ function draw(r, fresh) {
   for (const s of [price, zone, wallLine]) s.applyOptions({ priceFormat: pf })
   if (fresh || lastBarTime === null) {
     price.setData(bars)
-    chart.timeScale().setVisibleLogicalRange({ from: bars.length - r.page.candlesInView, to: bars.length + 6 })
+    chart.timeScale().setVisibleLogicalRange({ from: bars.length - r.page.candlesInView, to: bars.length + 14 })
   } else {
     for (const b of bars) if (b.time >= lastBarTime) price.update(b)
   }
@@ -391,7 +391,7 @@ async function load(fresh) {
     const wall = Number.isFinite(walls[sym]) ? walls[sym] : null
     const q = new URLSearchParams({ coin: base(sym), tf })
     if (wall !== null) q.set('wall', String(wall))
-    const res = await fetch(`/api/read?${q}`, { cache: 'no-store' })
+    const res = await fetch(`api/read?${q}`, { cache: 'no-store' })
     const r = await res.json().catch(() => null)
     if (!res.ok || !r || !r.candles) throw new Error((r && r.error) || `the server answered ${res.status}`)
     if (mine !== loading) return

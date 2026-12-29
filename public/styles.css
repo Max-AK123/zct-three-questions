@@ -121,8 +121,8 @@ footer .small{font-size:12.5px}
 /* v2.1: choosing a wall */
 .walls{flex-direction:column;align-items:stretch}
 .walls .sug{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left}
-.walls .sug b{font-size:16px;font-variant-numeric:tabular-nums}
-.walls .sug span{font-size:13px;font-weight:400;color:var(--muted)}
+.walls .sug b{flex:none;font-size:16px;font-variant-numeric:tabular-nums}
+.walls .sug span{font-size:13px;font-weight:400;color:var(--muted);text-align:right}
 .walls .sug:hover{border-color:var(--teal)}
 .walls .sug[aria-pressed=true]{border-color:var(--teal);background:var(--tealbg)}
 .walls .sug[aria-pressed=true] b::before{content:"\2713  ";color:var(--teal)}
@@ -167,3 +167,8 @@ footer .small{font-size:12.5px}
 .strip b{display:inline-block;width:20px;height:20px;margin-right:6px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;line-height:20px;text-align:center}
 body.noscroll{overflow:hidden}
 #draw2[aria-pressed=true]{border-color:var(--teal);background:var(--teal);color:#fff}
+
+/* "Get your own copy": the same button the screener uses */
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.tofull{padding:7px 14px;border-radius:8px;background:var(--teal);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;text-decoration:none}
+.tofull:hover{opacity:.9}

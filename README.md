@@ -1,5 +1,7 @@
 # ZCT Three Questions
 
+Use it live: https://app.koroushak.io/three-questions
+
 Pick any coin and the page walks you through the three price action questions from the video, live:
 
 1. Who's in control? Read on the 1-minute chart with the ZCT Momentum Screener's rule: 1-minute closes have held above the 120 SMMA for 2 hours and the 30 SMMA is above the 120 (the bulls), the mirror image below it (the bears), anything else nobody. The page shows the answer only (Bulls, Bears or Nobody in control): no reason, no "Why?" note and no moving average lines, so a visitor is not told how it is worked out. A small 1-minute chart sits under the answer.
@@ -40,13 +42,14 @@ After changing anything, run the checks: npm test
 
     node dev-server.js
 
-Then open http://localhost:4600. Add ?coin=SOL to the address to open a coin directly. To read from Binance spot only, start it with TQ_SOURCE=spot set.
+Then open http://localhost:4600/three-questions. Add ?coin=SOL to the address to open a coin directly. To read from Binance spot only, start it with TQ_SOURCE=spot set.
 
 ## Files
 
 What the visitor's browser gets (the public folder, the only one that is served):
 
 - public/index.html, public/styles.css: the page and its look.
+- public/full.html: the "get your own copy" page (app.koroushak.io/three-questions/full), with the prompt to paste into Claude Code.
 - public/app.js: the coin finder, the charts, your wall and the alerts. It only draws: every 10 seconds it asks /api/read for the coin, the chart on screen and your wall, and shows what comes back.
   The timeframe buttons change the chart on screen only: who's in control and the evidence are always read on 1-minute candles, so the one thing marked on the chart is drawn on the 1-minute chart: the two closes through your wall are highlighted and labelled "Entry trigger confirmed". Reaching the wall, wicks thrown back and the approach are not marked on the chart; question 3 tells them.
 - public/data.js: the coin list for the finder, from Binance futures straight from the viewer's browser. If their country blocks it, the request goes through api/binance.js (our relay), and last of all to Binance spot.
@@ -69,3 +72,5 @@ Checks:
 ## Putting it online
 
 It's a static page (the public folder) plus two small functions (api/read.js and api/binance.js), built for Vercel like the screener. Import the GitHub repo into Vercel and it deploys with no settings: vercel.json serves the public folder only and pins the functions to Frankfurt.
+
+The page expects to live in a /three-questions folder (the base tag in public/index.html): vercel.json makes it answer there as well as at the root, and app.koroushak.io/three-questions points at it from the screener's site.
