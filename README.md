@@ -1,5 +1,7 @@
 # ZCT Three Questions
 
+Use it live: https://zct-three-questions.vercel.app
+
 Pick any coin and the page walks you through the three price action questions from the video, live:
 
 1. Who's in control? Read on the 1-hour chart: the last two highs and lows, shown on a small 1-hour chart with HH / HL / LH / LL tags. A turn only counts as a high or low once price has moved about three normal candles away from it.

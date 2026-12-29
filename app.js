@@ -253,14 +253,21 @@ function draw(r, fresh) {
     const up = rd.dir === 1
     const a = rd.approach
     for (let i = a.from; i <= a.to; i++) shade.push({ time: at(i), value: 1 })
-    if (a.spike >= 0) m.push({ time: at(a.spike), position: up ? 'belowBar' : 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown', color: AMBER, text: `Sprint ${a.times.toFixed(1)}x` })
-    else if (a.to >= a.from) m.push({ time: at(a.from), position: up ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0.4, color: AMBER, text: 'Grind' })
-    m.push({ time: at(rd.start), position: up ? 'aboveBar' : 'belowBar', shape: 'square', size: 0.5, color: INK, text: 'Reached the wall' })
+    // One label on the chart, at the candle that decides the touch: how price got there
+    // and how it ended ("Grind · Broke through"). The wall line and the shaded approach
+    // already show where price reached the wall, and separate labels on neighbouring
+    // 1-minute candles pile on top of each other and on top of the candles.
+    const how = a.spike >= 0 ? `Sprint ${a.times.toFixed(1)}x` : a.to >= a.from ? 'Grind' : ''
+    const broke = rd.broke >= 0
     const thrown = rd.thrown.slice(-3)
-    thrown.forEach((i, n) => m.push({ time: at(i), position: up ? 'aboveBar' : 'belowBar', shape: up ? 'arrowDown' : 'arrowUp', color: DOWN, text: n === thrown.length - 1 ? 'Thrown back' : '' }))
-    if (rd.broke >= 0) {
+    const ended = broke || thrown.length > 0
+    const label = (word) => [how, word].filter(Boolean).join(' · ')
+    if (a.spike >= 0) m.push({ time: at(a.spike), position: up ? 'belowBar' : 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown', color: AMBER, text: ended ? '' : how })
+    else if (a.to >= a.from) m.push({ time: at(a.from), position: up ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0.4, color: AMBER, text: ended ? '' : how })
+    thrown.forEach((i, n) => m.push({ time: at(i), position: up ? 'aboveBar' : 'belowBar', shape: up ? 'arrowDown' : 'arrowUp', color: DOWN, text: !broke && n === thrown.length - 1 ? label('Thrown back') : '' }))
+    if (broke) {
       const n = RULES.evidence.closesThrough
-      for (let j = 0; j < n && C[rd.broke + j]; j++) m.push({ time: at(rd.broke + j), position: up ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0.5, color: TEAL, text: j === n - 1 ? 'Broke through' : '' })
+      for (let j = 0; j < n && C[rd.broke + j]; j++) m.push({ time: at(rd.broke + j), position: up ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0.5, color: TEAL, text: j === n - 1 ? label('Broke through') : '' })
     }
   }
   band.setData(shade)
