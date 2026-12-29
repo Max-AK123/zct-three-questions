@@ -5,6 +5,14 @@
   ],
   "rewrites": [
     {
+      "source": "/three-questions/full",
+      "destination": "/full.html"
+    },
+    {
+      "source": "/full",
+      "destination": "/full.html"
+    },
+    {
       "source": "/three-questions",
       "destination": "/index.html"
     },

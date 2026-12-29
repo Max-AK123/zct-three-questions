@@ -40,7 +40,7 @@ Then open http://localhost:4600. Add ?coin=SOL to the address to open a coin dir
 
 ## Files
 
-- index.html, styles.css: the page and its look.
+- index.html, styles.css: the page and its look. full.html: the "get your own copy" page (app.koroushak.io/three-questions/full).
 - app.js: the coin finder, the charts, your wall, the alerts and the marks.
 - engine.js: the three answers, worked out from candles. It has no page code, so it can be tested on its own.
 - rules.js: every number the engine uses.

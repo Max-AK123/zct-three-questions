@@ -14,6 +14,7 @@ createServer(async (req, res) => {
   let path = new URL(req.url, 'http://x').pathname
   // Same folder as the live site (app.koroushak.io/three-questions).
   if (path === '/three-questions' || path.startsWith('/three-questions/')) path = path.slice('/three-questions'.length) || '/'
+  if (path === '/full') path = '/full.html'
   if (path === '/api/binance') {
     res.status = (n) => ((res.statusCode = n), res)
     res.json = (o) => res.end(JSON.stringify(o))
