@@ -172,3 +172,6 @@ body.noscroll{overflow:hidden}
 .tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .tofull{padding:7px 14px;border-radius:8px;background:var(--teal);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;text-decoration:none}
 .tofull:hover{opacity:.9}
+
+/* Questions 1 and 3 are always read on the 1-minute chart, whatever the chart shows */
+.q .on1m{margin:2px 0 6px;font-size:12px;color:var(--muted)}
