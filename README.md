@@ -1,6 +1,6 @@
 # ZCT Three Questions
 
-Use it live: https://zct-three-questions.vercel.app
+Use it live: https://app.koroushak.io/three-questions
 
 Pick any coin and the page walks you through the three price action questions from the video, live:
 
@@ -50,4 +50,4 @@ Then open http://localhost:4600. Add ?coin=SOL to the address to open a coin dir
 
 ## Putting it online
 
-It's a static page plus one small relay function, built for Vercel like the screener. Import the GitHub repo into Vercel and it deploys with no settings (vercel.json pins the relay to Frankfurt).
+It's a static page plus one small relay function, built for Vercel like the screener. Import the GitHub repo into Vercel and it deploys with no settings (vercel.json pins the relay to Frankfurt). The page expects to live in a /three-questions folder (the base tag in index.html); vercel.json makes it answer there and at the root, and app.koroushak.io/three-questions points at it from the screener's site.

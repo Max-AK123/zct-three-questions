@@ -7,7 +7,7 @@
 
 const SOURCES = [
   { name: 'Binance futures', url: (path, q) => `https://fapi.binance.com/fapi/v1/${path}?${q}` },
-  { name: 'Binance futures', url: (path, q) => `/api/binance?path=${path}&${q}` },
+  { name: 'Binance futures', url: (path, q) => `api/binance?path=${path}&${q}` },
   { name: 'Binance spot', url: (path, q) => `https://data-api.binance.vision/api/v3/${path}?${q}`, spot: true },
 ]
 

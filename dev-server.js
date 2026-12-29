@@ -11,7 +11,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const PORT = process.env.PORT || 4600
 
 createServer(async (req, res) => {
-  const path = new URL(req.url, 'http://x').pathname
+  let path = new URL(req.url, 'http://x').pathname
+  // Same folder as the live site (app.koroushak.io/three-questions).
+  if (path === '/three-questions' || path.startsWith('/three-questions/')) path = path.slice('/three-questions'.length) || '/'
   if (path === '/api/binance') {
     res.status = (n) => ((res.statusCode = n), res)
     res.json = (o) => res.end(JSON.stringify(o))
